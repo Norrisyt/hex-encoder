@@ -1,0 +1,150 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HEX // ENCODER</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:25px;
+ background:#080d0a;color:#d9ffe2;
+ font-family:Consolas,monospace;
+}
+main{max-width:850px;margin:40px auto}
+h1{color:#00ff66;text-shadow:0 0 15px #00ff6680}
+p{color:#82a58d}
+.panel{
+ background:#101a13;border:1px solid #174b2b;
+ border-radius:12px;padding:20px;margin:18px 0;
+}
+textarea{
+ width:100%;min-height:110px;
+ background:#080e0a;color:#00ff66;
+ border:1px solid #245b35;border-radius:8px;
+ padding:13px;font:15px Consolas,monospace;
+ resize:vertical;
+}
+button{
+ background:#00c853;color:#001b09;
+ border:0;border-radius:6px;padding:11px 15px;
+ margin:7px 5px 0 0;font-weight:bold;cursor:pointer;
+}
+button:hover{background:#65ff96}
+h2{font-size:17px;color:#00ff66}
+.small{font-size:12px;color:#72947c}
+#history{max-height:180px;overflow:auto;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>HEX // ENCODER</h1>
+<p>LOCAL TEXT ENCODER · UTF-8 · OFFLINE</p>
+
+<section class="panel">
+<h2>01 / TEXT → HEX</h2>
+<textarea id="input" placeholder="Wpisz wiadomość..."></textarea>
+<div>
+<button onclick="encode()">KODUJ</button>
+<button onclick="copy('encoded')">KOPIUJ</button>
+<button onclick="clearAll()">WYCZYŚĆ</button>
+</div>
+<textarea id="encoded" placeholder="Wynik HEX..." readonly></textarea>
+</section>
+
+<section class="panel">
+<h2>02 / HEX → TEXT</h2>
+<textarea id="hex" placeholder="Wklej HEX, np. 41 42 43"></textarea>
+<div>
+<button onclick="decode()">DEKODUJ</button>
+<button onclick="copy('decoded')">KOPIUJ</button>
+</div>
+<textarea id="decoded" placeholder="Odkodowana wiadomość..." readonly></textarea>
+<p class="small" id="status"></p>
+</section>
+
+<section class="panel">
+<h2>03 / PLIK TEKSTOWY</h2>
+<input type="file" id="file" accept=".txt,text/plain">
+</section>
+
+<section class="panel">
+<h2>04 / HISTORIA SESJI</h2>
+<div id="history">Brak zapisanych operacji.</div>
+<button onclick="clearHistory()">WYCZYŚĆ HISTORIĘ</button>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const historyItems=[];
+
+function saveHistory(text){
+ historyItems.unshift(text);
+ $('history').textContent=historyItems.join('\n\n');
+}
+
+function encode(){
+ const text=$('input').value;
+ const bytes=new TextEncoder().encode(text);
+ const result=Array.from(bytes)
+ .map(b=>b.toString(16).padStart(2,'0').toUpperCase())
+ .join(' ');
+ $('encoded').value=result;
+ $('hex').value=result;
+ $('status').textContent='Kodowanie zakończone.';
+ saveHistory('TEXT → HEX: '+result);
+}
+
+function decode(){
+ try{
+ const raw=$('hex').value.trim();
+ if(!raw) throw new Error('Wpisz kod HEX.');
+ if(!/^(?:[0-9a-fA-F]{2}(?:\s+|$))+$/.test(raw))
+ throw new Error('Nieprawidłowy format HEX.');
+ const bytes=raw.split(/\s+/).map(x=>parseInt(x,16));
+ const result=new TextDecoder('utf-8',{fatal:true})
+ .decode(new Uint8Array(bytes));
+ $('decoded').value=result;
+ $('status').textContent='Dekodowanie zakończone.';
+ saveHistory('HEX → TEXT: '+result);
+ }catch(e){
+ $('status').textContent='BŁĄD: '+e.message;
+ }
+}
+
+function copy(id){
+ const value=$(id).value;
+ if(!value)return;
+ navigator.clipboard.writeText(value)
+ .then(()=>$('status').textContent='Skopiowano!')
+ .catch(()=>$('status').textContent='Nie udało się skopiować.');
+}
+
+function clearAll(){
+ ['input','encoded','hex','decoded'].forEach(id=>$(id).value='');
+ $('status').textContent='';
+}
+
+function clearHistory(){
+ historyItems.length=0;
+ $('history').textContent='Brak zapisanych operacji.';
+}
+
+$('input').addEventListener('input',()=>{
+ const bytes=new TextEncoder().encode($('input').value);
+ $('encoded').value=Array.from(bytes)
+ .map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+});
+
+$('file').addEventListener('change',async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ $('input').value=await file.text();
+ $('input').dispatchEvent(new Event('input'));
+});
+
+</script>
+</body>
+</html>
