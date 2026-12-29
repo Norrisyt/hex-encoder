@@ -3,148 +3,213 @@
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HEX // ENCODER</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tajny Szyfr A-B</title>
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;padding:25px;
- background:#080d0a;color:#d9ffe2;
- font-family:Consolas,monospace;
+  margin:0;padding:25px;background:#080d0a;color:#e8f5eb;
+  font-family:Arial,sans-serif
 }
-main{max-width:850px;margin:40px auto}
-h1{color:#00ff66;text-shadow:0 0 15px #00ff6680}
-p{color:#82a58d}
+main{max-width:750px;margin:35px auto}
+h1{color:#39e879;text-align:center}
+p{text-align:center;color:#a8b8ac}
 .panel{
- background:#101a13;border:1px solid #174b2b;
- border-radius:12px;padding:20px;margin:18px 0;
+  background:#111b14;border:1px solid #24452e;
+  border-radius:14px;padding:20px;margin:18px 0
 }
-textarea{
- width:100%;min-height:110px;
- background:#080e0a;color:#00ff66;
- border:1px solid #245b35;border-radius:8px;
- padding:13px;font:15px Consolas,monospace;
- resize:vertical;
+label{display:block;color:#65ed91;margin:12px 0 7px}
+textarea,input{
+  width:100%;padding:13px;border-radius:8px;
+  border:1px solid #31563b;background:#080f0a;
+  color:#fff;font-size:15px
 }
+textarea{min-height:120px;resize:vertical}
 button{
- background:#00c853;color:#001b09;
- border:0;border-radius:6px;padding:11px 15px;
- margin:7px 5px 0 0;font-weight:bold;cursor:pointer;
+  background:#25bd5b;color:#061009;border:0;
+  border-radius:8px;padding:12px 17px;
+  margin:10px 5px 0 0;font-weight:bold;cursor:pointer
 }
-button:hover{background:#65ff96}
-h2{font-size:17px;color:#00ff66}
-.small{font-size:12px;color:#72947c}
-#history{max-height:180px;overflow:auto;white-space:pre-wrap}
+button.secondary{background:#263c2d;color:white}
+button:hover{filter:brightness(1.15)}
+#status{min-height:24px;color:#65ed91;text-align:center}
+.small{font-size:12px;color:#9aaba0;line-height:1.5}
 </style>
 </head>
 <body>
 <main>
-<h1>HEX // ENCODER</h1>
-<p>LOCAL TEXT ENCODER · UTF-8 · OFFLINE</p>
+<h1>🔐 TAJNY SZYFR A–B</h1>
+<p>Bezpieczna wymiana wiadomości między operatorem A i B</p>
 
-<section class="panel">
-<h2>01 / TEXT → HEX</h2>
-<textarea id="input" placeholder="Wpisz wiadomość..."></textarea>
-<div>
-<button onclick="encode()">KODUJ</button>
-<button onclick="copy('encoded')">KOPIUJ</button>
-<button onclick="clearAll()">WYCZYŚĆ</button>
+<div class="panel">
+<h2>🔑 Wspólne hasło</h2>
+<label for="password">Wera18191108karo</label>
+<input id="password" type="password" placeholder="Wpisz wspólne hasło">
+<p class="small">Operator A i B muszą znać dokładnie to samo hasło. Nie wysyłaj go razem z szyfrogramem.</p>
 </div>
-<textarea id="encoded" placeholder="Wynik HEX..." readonly></textarea>
-</section>
 
-<section class="panel">
-<h2>02 / HEX → TEXT</h2>
-<textarea id="hex" placeholder="Wklej HEX, np. 41 42 43"></textarea>
-<div>
-<button onclick="decode()">DEKODUJ</button>
-<button onclick="copy('decoded')">KOPIUJ</button>
+<div class="panel">
+<h2>📨 Operator A – szyfrowanie</h2>
+<label for="plain">Wiadomość do zaszyfrowania</label>
+<textarea id="plain" placeholder="Wpisz tajną wiadomość..."></textarea>
+<button onclick="encryptMessage()">ZASZYFRUJ</button>
+<label for="encrypted">Zaszyfrowana wiadomość</label>
+<textarea id="encrypted" readonly placeholder="Tutaj pojawi się szyfrogram..."></textarea>
+<button class="secondary" onclick="copyText('encrypted')">KOPIUJ SZYFROGRAM</button>
 </div>
-<textarea id="decoded" placeholder="Odkodowana wiadomość..." readonly></textarea>
-<p class="small" id="status"></p>
-</section>
 
-<section class="panel">
-<h2>03 / PLIK TEKSTOWY</h2>
-<input type="file" id="file" accept=".txt,text/plain">
-</section>
+<div class="panel">
+<h2>📬 Operator B – odszyfrowanie</h2>
+<label for="received">Wklej otrzymany szyfrogram</label>
+<textarea id="received" placeholder="Wklej wiadomość od operatora A..."></textarea>
+<button onclick="decryptMessage()">ODSZYFRUJ</button>
+<label for="decoded">Odczytana wiadomość</label>
+<textarea id="decoded" readonly placeholder="Tutaj pojawi się odszyfrowana wiadomość..."></textarea>
+<button class="secondary" onclick="copyText('decoded')">KOPIUJ WIADOMOŚĆ</button>
+</div>
 
-<section class="panel">
-<h2>04 / HISTORIA SESJI</h2>
-<div id="history">Brak zapisanych operacji.</div>
-<button onclick="clearHistory()">WYCZYŚĆ HISTORIĘ</button>
-</section>
+<div class="panel">
+<button class="secondary" onclick="clearAll()">WYCZYŚĆ WSZYSTKO</button>
+<p id="status"></p>
+<p class="small">
+Szyfrowanie AES-256-GCM. Klucz jest wyprowadzany z hasła
+za pomocą PBKDF2 i losowej soli. Operacje odbywają się
+lokalnie w przeglądarce.
+</p>
+</div>
 </main>
 
 <script>
-const $=id=>document.getElementById(id);
-const historyItems=[];
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
-function saveHistory(text){
- historyItems.unshift(text);
- $('history').textContent=historyItems.join('\n\n');
+function toBase64(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
 }
 
-function encode(){
- const text=$('input').value;
- const bytes=new TextEncoder().encode(text);
- const result=Array.from(bytes)
- .map(b=>b.toString(16).padStart(2,'0').toUpperCase())
- .join(' ');
- $('encoded').value=result;
- $('hex').value=result;
- $('status').textContent='Kodowanie zakończone.';
- saveHistory('TEXT → HEX: '+result);
+function fromBase64(text) {
+  const binary = atob(text);
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
 
-function decode(){
- try{
- const raw=$('hex').value.trim();
- if(!raw) throw new Error('Wpisz kod HEX.');
- if(!/^(?:[0-9a-fA-F]{2}(?:\s+|$))+$/.test(raw))
- throw new Error('Nieprawidłowy format HEX.');
- const bytes=raw.split(/\s+/).map(x=>parseInt(x,16));
- const result=new TextDecoder('utf-8',{fatal:true})
- .decode(new Uint8Array(bytes));
- $('decoded').value=result;
- $('status').textContent='Dekodowanie zakończone.';
- saveHistory('HEX → TEXT: '+result);
- }catch(e){
- $('status').textContent='BŁĄD: '+e.message;
- }
+async function makeKey(password, salt) {
+  const material = await crypto.subtle.importKey(
+    "raw", encoder.encode(password), "PBKDF2", false, ["deriveKey"]
+  );
+
+  return crypto.subtle.deriveKey(
+    {
+      name: "PBKDF2",
+      salt,
+      iterations: 310000,
+      hash: "SHA-256"
+    },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
 }
 
-function copy(id){
- const value=$(id).value;
- if(!value)return;
- navigator.clipboard.writeText(value)
- .then(()=>$('status').textContent='Skopiowano!')
- .catch(()=>$('status').textContent='Nie udało się skopiować.');
+async function encryptMessage() {
+  const password = document.getElementById("password").value;
+  const message = document.getElementById("plain").value;
+
+  if (password.length < 12) {
+    return show("Hasło musi mieć co najmniej 12 znaków.");
+  }
+  if (!message) return show("Wpisz wiadomość.");
+
+  try {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await makeKey(password, salt);
+
+    const encrypted = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      key,
+      encoder.encode(message)
+    );
+
+    const combined = new Uint8Array(
+      salt.length + iv.length + encrypted.byteLength
+    );
+
+    combined.set(salt, 0);
+    combined.set(iv, salt.length);
+    combined.set(new Uint8Array(encrypted), salt.length + iv.length);
+
+    document.getElementById("encrypted").value =
+      "SZYFR1:" + toBase64(combined);
+
+    show("Wiadomość została zaszyfrowana.");
+  } catch (error) {
+    show("Błąd szyfrowania. Sprawdź przeglądarkę.");
+  }
 }
 
-function clearAll(){
- ['input','encoded','hex','decoded'].forEach(id=>$(id).value='');
- $('status').textContent='';
+async function decryptMessage() {
+  const password = document.getElementById("password").value;
+  const text = document.getElementById("received").value.trim();
+
+  if (password.length < 12) {
+    return show("Wpisz prawidłowe hasło.");
+  }
+  if (!text.startsWith("SZYFR1:")) {
+    return show("Nieprawidłowy format wiadomości.");
+  }
+
+  try {
+    const data = fromBase64(text.slice(7));
+
+    if (data.length < 45) throw new Error();
+
+    const salt = data.slice(0, 16);
+    const iv = data.slice(16, 28);
+    const encrypted = data.slice(28);
+
+    const key = await makeKey(password, salt);
+
+    const decrypted = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv },
+      key,
+      encrypted
+    );
+
+    document.getElementById("decoded").value =
+      decoder.decode(decrypted);
+
+    show("Wiadomość odszyfrowana poprawnie.");
+  } catch (error) {
+    document.getElementById("decoded").value = "";
+    show("Nie udało się odszyfrować. Sprawdź hasło i szyfrogram.");
+  }
 }
 
-function clearHistory(){
- historyItems.length=0;
- $('history').textContent='Brak zapisanych operacji.';
+async function copyText(id) {
+  const value = document.getElementById(id).value;
+  if (!value) return show("Brak tekstu do skopiowania.");
+
+  try {
+    await navigator.clipboard.writeText(value);
+    show("Skopiowano.");
+  } catch {
+    show("Nie udało się skopiować tekstu.");
+  }
 }
 
-$('input').addEventListener('input',()=>{
- const bytes=new TextEncoder().encode($('input').value);
- $('encoded').value=Array.from(bytes)
- .map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
-});
+function clearAll() {
+  ["plain","encrypted","received","decoded","password"].forEach(id => {
+    document.getElementById(id).value = "";
+  });
+  show("Wyczyszczono.");
+}
 
-$('file').addEventListener('change',async e=>{
- const file=e.target.files[0];
- if(!file)return;
- $('input').value=await file.text();
- $('input').dispatchEvent(new Event('input'));
-});
-
+function show(message) {
+  document.getElementById("status").textContent = message;
+}
 </script>
 </body>
 </html>
